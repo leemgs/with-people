@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Photo Gallery with My Loved Ones</title>
+    <meta name="description" content="with-people — a curated photo gallery of cherished memories with my loved ones, year by year.">
+    <meta name="theme-color" content="#7ec8e3">
+    <meta property="og:title" content="Photo Gallery with My Loved Ones">
+    <meta property="og:description" content="A curated collection of cherished memories">
+    <meta property="og:type" content="website">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -86,7 +91,7 @@
                 <button class="language-option" type="button" data-lang="en" aria-pressed="true">EN</button>
             </div>
             <button id="themeToggle" class="pill" type="button" title="Toggle day / night">&#127769; Night</button>
-            <button id="adminMenu" class="pill" type="button" title="Manage years &amp; photos">&#128274; Admin</button>
+            <button id="adminMenu" class="pill" type="button" title="Manage years &amp; photos" aria-haspopup="dialog" aria-controls="adminOverlay" aria-expanded="false">&#128274; Admin</button>
             <a class="pill" href="https://github.com/leemgs/with-people.git" target="_blank" rel="noopener">GitHub</a>
         </nav>
 
@@ -120,7 +125,7 @@
         <div class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
             <div class="admin-titlebar">
                 <span id="adminTitle" class="title">&#127795; Admin — Manage albums</span>
-                <span id="adminClose" class="admin-x" title="Close">&#10005;</span>
+                <button id="adminClose" class="admin-x" type="button" title="Close" aria-label="Close admin panel">&#10005;</button>
             </div>
 
             <div class="admin-body">
@@ -168,6 +173,10 @@
                     </div>
                     <ul id="uploadQueue" class="upload-queue" aria-label="Images selected for upload"></ul>
                     <p id="manageStatus" class="admin-status"></p>
+                    <label class="admin-filter" for="photoFilter">
+                        <span>Filter photos</span>
+                        <input type="search" id="photoFilter" placeholder="Search by filename…" autocomplete="off">
+                    </label>
                     <ul id="photoList" class="photo-list"></ul>
                 </section>
             </div>
@@ -199,19 +208,21 @@
 
         var btn = document.getElementById('themeToggle');
         var KEY = 'wp_theme';
+        function readStore(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+        function writeStore(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* ignore */ } }
         function apply(t) {
             document.body.classList.toggle('night', t === 'night');
             if (btn) {
-                var language = localStorage.getItem('wp_language') === 'ko' ? 'ko' : 'en';
+                var language = readStore('wp_language') === 'ko' ? 'ko' : 'en';
                 btn.textContent = (t === 'night')
                     ? (language === 'ko' ? '☀️ 낮' : '☀️ Day')
                     : (language === 'ko' ? '🌙 밤' : '🌙 Night');
             }
         }
-        apply(localStorage.getItem(KEY) || 'day');
+        apply(readStore(KEY) || 'day');
         if (btn) btn.addEventListener('click', function () {
             var t = document.body.classList.contains('night') ? 'day' : 'night';
-            localStorage.setItem(KEY, t);
+            writeStore(KEY, t);
             apply(t);
         });
     })();

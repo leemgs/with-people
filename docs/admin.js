@@ -19,7 +19,8 @@
     const UPLOAD_EXTS = ['jpg', 'jpeg', 'png'];
     const TIMESTAMP_NAME = /^(\d{8})-(\d{6})\.(jpg|jpeg|png)$/i;
 
-    let token = localStorage.getItem(TOKEN_KEY) || '';
+    let token = '';
+    try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (error) { token = ''; }
 
     // ----- small DOM helpers -------------------------------------------------
     const $ = (id) => document.getElementById(id);
@@ -28,7 +29,7 @@
         ['adminMenu', 'adminOverlay', 'adminClose', 'tokenInput', 'connectBtn',
          'disconnectBtn', 'connStatus', 'createSection', 'newYearSelect',
          'createYearBtn', 'createStatus', 'manageSection', 'manageYearSelect',
-         'uploadInput', 'uploadBtn', 'uploadQueue', 'manageStatus',
+         'uploadInput', 'uploadBtn', 'uploadQueue', 'manageStatus', 'photoFilter',
          'photoList'].forEach(id => { el[id] = $(id); });
     }
     function setStatus(node, msg, kind) {
@@ -160,27 +161,30 @@
         const val = el.tokenInput.value.trim();
         if (val) token = val;
         if (!token) { setStatus(el.connStatus, 'Please paste a token first.', 'err'); return; }
+        el.connectBtn.disabled = true;
         setStatus(el.connStatus, 'Verifying token…');
         try {
             const repo = await gh(repoPath(''));
             if (!repo.permissions || !repo.permissions.push) {
                 throw new Error('This token cannot write to the repo (needs Contents: write).');
             }
-            localStorage.setItem(TOKEN_KEY, token);
+            try { localStorage.setItem(TOKEN_KEY, token); } catch (error) { /* ignore */ }
             setStatus(el.connStatus, `Connected as writer to ${repo.full_name}.`, 'ok');
             reflectConnection();
             await refreshYears();
         } catch (e) {
             token = '';
-            localStorage.removeItem(TOKEN_KEY);
+            try { localStorage.removeItem(TOKEN_KEY); } catch (error) { /* ignore */ }
             reflectConnection();
             setStatus(el.connStatus, e.message, 'err');
+        } finally {
+            el.connectBtn.disabled = false;
         }
     }
 
     function disconnect() {
         token = '';
-        localStorage.removeItem(TOKEN_KEY);
+        try { localStorage.removeItem(TOKEN_KEY); } catch (error) { /* ignore */ }
         setStatus(el.connStatus, 'Disconnected. Token removed from this browser.', 'ok');
         reflectConnection();
     }
@@ -244,13 +248,24 @@
         }
     }
 
+    let currentPhotos = [];
+    let currentPhotosYear = '';
+
     function renderPhotos(year, imgs) {
+        currentPhotos = imgs;
+        currentPhotosYear = year;
+        const query = (el.photoFilter && el.photoFilter.value || '').trim().toLowerCase();
+        const visible = query ? imgs.filter(img => img.name.toLowerCase().includes(query)) : imgs;
         if (!imgs.length) {
             el.photoList.innerHTML = '<li class="photo-empty">No photos yet — upload some above.</li>';
             return;
         }
+        if (!visible.length) {
+            el.photoList.innerHTML = '<li class="photo-empty">No photos match this filter.</li>';
+            return;
+        }
         el.photoList.innerHTML = '';
-        imgs.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(img => {
+        visible.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(img => {
             const li = document.createElement('li');
             li.className = 'photo-item';
 
@@ -500,12 +515,22 @@
     }
 
     // ----- open / close ------------------------------------------------------
+    let adminOpener = null;
     function openAdmin() {
+        adminOpener = document.activeElement;
         el.adminOverlay.hidden = false;
+        el.adminMenu.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+        if (el.adminClose && typeof el.adminClose.focus === 'function') el.adminClose.focus();
         reflectConnection();
         if (token) { connect(); }   // auto-verify stored token & load years
     }
-    function closeAdmin() { el.adminOverlay.hidden = true; }
+    function closeAdmin() {
+        el.adminOverlay.hidden = true;
+        el.adminMenu.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+        if (adminOpener && typeof adminOpener.focus === 'function') adminOpener.focus();
+    }
 
     // ----- wire up -----------------------------------------------------------
     document.addEventListener('DOMContentLoaded', function () {
@@ -524,5 +549,14 @@
         });
         el.uploadInput.addEventListener('change', (e) => stageUploadFiles(e.target.files));
         el.uploadBtn.addEventListener('click', uploadFiles);
+        if (el.photoFilter) el.photoFilter.addEventListener('input', () => {
+            if (currentPhotosYear) renderPhotos(currentPhotosYear, currentPhotos);
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !el.adminOverlay.hidden) {
+                e.preventDefault();
+                closeAdmin();
+            }
+        });
     });
 })();

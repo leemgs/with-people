@@ -15,8 +15,11 @@ const translations = {
         message: "Despite our rigorous selection criteria, congratulations on earning a proud spot in the album of my life's cherished memories. You've made it, and I couldn't be happier to have you as part of these unforgettable moments!",
         browseByYear: 'Browse by Year', previous: 'Previous', next: 'Next',
         browseStatus: 'Browse the albums by year', viewAlbum: 'View album',
-        comingSoon: 'Coming soon', albumsAvailable: (total, count) =>
+        comingSoon: 'Coming soon',
+        loadingAlbums: 'Loading albums…',
+        albumsAvailable: (total, count) =>
             `${total} items, ${count} album${count === 1 ? '' : 's'} available`,
+        photosCount: (n) => `${n} photo${n === 1 ? '' : 's'}`,
         languageLabel: 'Language', themeTitle: 'Toggle day / night',
         adminTitle: 'Manage years & photos', day: '☀️ Day', night: '🌙 Night'
     },
@@ -26,20 +29,32 @@ const translations = {
         message: '엄선된 소중한 추억의 앨범에 함께해 주신 여러분을 진심으로 환영합니다. 잊지 못할 순간의 한 페이지를 함께 채울 수 있어 정말 행복합니다!',
         browseByYear: '연도별 앨범', previous: '이전', next: '다음',
         browseStatus: '연도별 앨범을 둘러보세요', viewAlbum: '앨범 보기',
-        comingSoon: '준비 중', albumsAvailable: (total, count) =>
+        comingSoon: '준비 중',
+        loadingAlbums: '앨범을 불러오는 중…',
+        albumsAvailable: (total, count) =>
             `전체 ${total}개 중 ${count}개 앨범을 볼 수 있습니다`,
+        photosCount: (n) => `사진 ${n}장`,
         languageLabel: '언어 선택', themeTitle: '낮/밤 테마 전환',
         adminTitle: '연도와 사진 관리', day: '☀️ 낮', night: '🌙 밤'
     }
 };
-let currentLanguage = localStorage.getItem(LANGUAGE_KEY) === 'ko' ? 'ko' : 'en';
+
+function readLanguage() {
+    try {
+        return localStorage.getItem(LANGUAGE_KEY) === 'ko' ? 'ko' : 'en';
+    } catch (error) {
+        return 'en';
+    }
+}
+let currentLanguage = readLanguage();
 
 function t(key) { return translations[currentLanguage][key]; }
 
 function applyLanguage(language, reloadYears = true) {
     currentLanguage = language === 'ko' ? 'ko' : 'en';
-    localStorage.setItem(LANGUAGE_KEY, currentLanguage);
+    try { localStorage.setItem(LANGUAGE_KEY, currentLanguage); } catch (error) { /* ignore */ }
     document.documentElement.lang = currentLanguage;
+    document.title = currentLanguage === 'ko' ? '소중한 사람들과 함께하는 사진 갤러리' : 'Photo Gallery with My Loved Ones';
     document.querySelectorAll('[data-i18n]').forEach(node => {
         node.textContent = t(node.dataset.i18n);
     });
@@ -63,10 +78,32 @@ document.querySelectorAll('.language-option').forEach(button => {
 });
 applyLanguage(currentLanguage, false);
 
+/* ---------- year folder probing (cached, with photo counts) ---------- */
+const yearCache = new Map();
+
+function fetchYearInfo(year) {
+    if (yearCache.has(year)) return Promise.resolve(yearCache.get(year));
+    const url = `./year/${year}/input.txt`;
+    const info = fetch(url, { cache: 'no-store' })
+        .then(response => {
+            if (response.status === 404) return { exists: false, count: 0 };
+            if (!response.ok) return { exists: false, count: 0 };
+            return response.text().then(text => {
+                const count = text.split('\n').map(line => line.trim()).filter(Boolean).length;
+                return { exists: true, count };
+            });
+        })
+        .catch(() => ({ exists: false, count: 0 }))
+        .then(result => {
+            yearCache.set(year, result);
+            return result;
+        });
+    yearCache.set(year, info);
+    return info;
+}
+
 function checkFolderExists(year) {
-    return fetch(`./year/${year}/input.txt`)
-        .then(response => response.status !== 404)
-        .catch(() => false);
+    return fetchYearInfo(year).then(info => info.exists);
 }
 
 // Probe currentYear+1, +2, … to include albums created for future years.
@@ -79,46 +116,68 @@ async function resolveTopYear() {
     topYear = y;
 }
 
+function buildYearCard(year, info) {
+    const li = document.createElement('li');
+    li.className = 'year-item';
+    if (info.exists) {
+        const a = document.createElement('a');
+        a.className = 'year-card available';
+        a.href = `./year/${year}/${year}.html`;
+        a.setAttribute('aria-label', `${year} — ${t('viewAlbum')} (${t('photosCount')(info.count)})`);
+        const number = document.createElement('span');
+        number.className = 'year-number';
+        number.textContent = String(year);
+        const label = document.createElement('span');
+        label.className = 'year-label';
+        label.textContent = t('viewAlbum');
+        const count = document.createElement('span');
+        count.className = 'year-count';
+        count.textContent = t('photosCount')(info.count);
+        a.append(number, label, count);
+        li.appendChild(a);
+    } else {
+        const card = document.createElement('span');
+        card.className = 'year-card unavailable';
+        card.setAttribute('aria-disabled', 'true');
+        const number = document.createElement('span');
+        number.className = 'year-number';
+        number.textContent = String(year);
+        const label = document.createElement('span');
+        label.className = 'year-label';
+        label.textContent = t('comingSoon');
+        card.append(number, label);
+        li.appendChild(card);
+    }
+    return li;
+}
+
 function loadYears(page) {
     const yearList = document.getElementById('yearList');
-    yearList.innerHTML = '';
+    const statusText = document.getElementById('statusText');
+    if (statusText) statusText.textContent = t('loadingAlbums');
+    yearList.setAttribute('aria-busy', 'true');
 
     const start = (page - 1) * yearsPerPage;
     const end = start + yearsPerPage;
 
-    const promises = [];
+    const yearsToCheck = [];
     for (let year = topYear - start; year > topYear - end && year >= startYear; year--) {
-        promises.push(checkFolderExists(year).then(exists => ({ year, exists })));
+        yearsToCheck.push(year);
     }
 
-    Promise.all(promises).then(years => {
-        years.forEach(year => {
-            const li = document.createElement('li');
-            li.className = 'year-item';
-            if (year.exists) {
-                const a = document.createElement('a');
-                a.className = 'year-card available';
-                a.href = `./year/${year.year}/${year.year}.html`;
-                a.innerHTML = `<span class="year-number">${year.year}</span><span class="year-label">${t('viewAlbum')}</span>`;
-                li.appendChild(a);
-            } else {
-                const card = document.createElement('span');
-                card.className = 'year-card unavailable';
-                card.innerHTML = `<span class="year-number">${year.year}</span><span class="year-label">${t('comingSoon')}</span>`;
-                li.appendChild(card);
+    Promise.all(yearsToCheck.map(year => fetchYearInfo(year).then(info => ({ year, info }))))
+        .then(years => {
+            yearList.replaceChildren(...years.map(({ year, info }) => buildYearCard(year, info)));
+            yearList.removeAttribute('aria-busy');
+
+            const availableCount = years.filter(y => y.info.exists).length;
+            if (statusText) {
+                statusText.textContent = t('albumsAvailable')(years.length, availableCount);
             }
-            yearList.appendChild(li);
+
+            document.getElementById('prevBtn').disabled = page === 1;
+            document.getElementById('nextBtn').disabled = end >= (topYear - startYear + 1);
         });
-
-        const availableCount = years.filter(y => y.exists).length;
-        const statusText = document.getElementById('statusText');
-        if (statusText) {
-            statusText.textContent = t('albumsAvailable')(years.length, availableCount);
-        }
-
-        document.getElementById('prevBtn').disabled = page === 1;
-        document.getElementById('nextBtn').disabled = end >= (topYear - startYear + 1);
-    });
 }
 
 document.getElementById('prevBtn').addEventListener('click', () => {

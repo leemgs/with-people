@@ -635,3 +635,46 @@ body.night {
     box-shadow: 0 10px 34px rgba(0, 0, 0, 0.4),
                 0 0 26px rgba(255, 226, 150, 0.12);
 }
+
+/* ===== 2026-12: year photo counts, admin filter & close button polish ===== */
+.year-count {
+    position: relative;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--terracotta);
+    letter-spacing: 0.01em;
+}
+.night .year-count { color: #ffd08a; }
+
+button.admin-x {
+    padding: 0;
+    border: 0;
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1;
+}
+.admin-x:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.admin-filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+}
+.admin-filter input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 0.84rem;
+    color: var(--ink);
+    border: 1px solid var(--card-border);
+    border-radius: 9px;
+    background: #fff;
+}
+.admin-filter input:focus { outline: 2px solid rgba(91, 143, 63, .3); border-color: var(--leaf); }
+
+.year-card.available:focus-visible { outline: 3px solid rgba(71, 113, 46, .55); outline-offset: 3px; }
+.year-card.unavailable { user-select: none; }
