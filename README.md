@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/repo-logo.svg" alt="with-people logo" width="100%">
+</p>
+
 # with-people
 Photo collection to archive memorable recollection in my life.
 
