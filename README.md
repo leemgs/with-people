@@ -159,3 +159,42 @@ Instead of editing files in the repo by hand, the site owner can click
 
 The classic PR-based workflow above still works; the admin panel is just a
 faster path for the repository owner.
+
+
+## Requirements
+
+- Website: any modern browser; no build step and no package dependencies
+  (plain HTML/CSS/JS under `docs/`, `docs/.nojekyll` disables Jekyll).
+- `input_generate.py`: Python 3 (standard library only) and `git`.
+- Admin panel: a GitHub fine-grained personal access token (see above).
+
+## Regenerating `input.txt` by hand
+
+`input_generate.py` scans one year folder and rewrites its `input.txt`
+(one image file name per line, sorted). Note that it also runs `git pull`,
+sets the global git user, commits (`git commit -a -s`) and runs `git push`,
+because it is written for the GitHub Actions job:
+
+```bash
+python3 input_generate.py docs/year/2026
+```
+
+The workflow `.github/workflows/merge_input_generate.yml` runs on a merged
+pull request, finds the `docs/year/<YYYY>/` folders touched by the PR, and runs
+the script for each of them.
+
+## Local preview and checks
+
+```bash
+cd docs
+python3 -m http.server 8000      # open http://localhost:8000/
+```
+
+The landing page lists years by probing `year/<YYYY>/input.txt`, so it needs to
+be served over HTTP rather than opened as a file. There is no test suite; the
+scripts can be syntax-checked with:
+
+```bash
+node --check docs/index.js && node --check docs/admin.js
+python3 -m py_compile input_generate.py
+```
