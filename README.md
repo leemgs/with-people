@@ -198,3 +198,9 @@ scripts can be syntax-checked with:
 node --check docs/index.js && node --check docs/admin.js
 python3 -m py_compile input_generate.py
 ```
+
+## Landing-page regression tests
+
+The year list ignores stale asynchronous page responses and retries transient
+failed album requests on a subsequent visit within the page. Run the synthetic
+offline tests with Node.js: `node --test tests/index-navigation.test.js`.

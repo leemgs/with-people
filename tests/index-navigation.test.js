@@ -1,0 +1,44 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../docs/index.js'), 'utf8');
+function harness() {
+    const nodes = new Map();
+    function node() { return { children: [], dataset: {}, attrs: {}, setAttribute(k,v){this.attrs[k]=v}, removeAttribute(k){delete this.attrs[k]}, append(...x){this.children.push(...x)}, appendChild(x){this.children.push(x)}, replaceChildren(...x){this.children=x}, addEventListener(){}, classList:{contains(){return false}} }; }
+    const document = { documentElement: {}, body:node(), querySelectorAll(){return []}, querySelector(){return null}, getElementById(id){if(!nodes.has(id)) nodes.set(id,node());return nodes.get(id)}, createElement:node };
+    const pending = new Map();
+    const context = vm.createContext({document, localStorage:{getItem(){return null},setItem(){}},fetch(url){return new Promise(resolve=>pending.set(url,resolve))}});
+    vm.runInContext(source, context);
+    return {document,pending,run:expr=>vm.runInContext(expr,context)};
+}
+const settle = () => new Promise(setImmediate);
+function resolveYear(h,year,status=200) {
+    const resolve=h.pending.get('./year/'+year+'/input.txt');
+    assert.ok(resolve);
+    resolve({status,ok:status===200,text:async()=> 'synthetic.jpg\n'});
+}
+test('older page resolves last without overriding the latest selection', async()=>{
+    const h=harness();
+    const top=h.run('currentYear');
+    h.run('loadYears(1); loadYears(2)');
+    for(let y=top-10;y>top-20;y--) resolveYear(h,y);
+    await settle();
+    assert.equal(h.document.getElementById('yearList').children[0].children[0].children[0].textContent,String(top-10));
+    for(let y=top;y>top-10;y--) resolveYear(h,y);
+    await settle();
+    assert.equal(h.document.getElementById('yearList').children[0].children[0].children[0].textContent,String(top-10));
+    assert.equal(h.document.getElementById('prevBtn').disabled,false);
+});
+test('transient failures are retried rather than cached as absent albums',async()=>{
+    const h=harness();
+    const first=h.run('fetchYearInfo(2015)');
+    resolveYear(h,2015,503);
+    assert.equal((await first).exists,false);
+    const old=h.pending.get('./year/2015/input.txt');
+    const retry=h.run('fetchYearInfo(2015)');
+    assert.notEqual(h.pending.get('./year/2015/input.txt'),old);
+    resolveYear(h,2015);
+    assert.equal((await retry).exists,true);
+});

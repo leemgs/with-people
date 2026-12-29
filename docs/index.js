@@ -87,16 +87,19 @@ function fetchYearInfo(year) {
     const info = fetch(url, { cache: 'no-store' })
         .then(response => {
             if (response.status === 404) return { exists: false, count: 0 };
-            if (!response.ok) return { exists: false, count: 0 };
+            if (!response.ok) throw new Error('Album request failed');
             return response.text().then(text => {
                 const count = text.split('\n').map(line => line.trim()).filter(Boolean).length;
                 return { exists: true, count };
             });
         })
-        .catch(() => ({ exists: false, count: 0 }))
         .then(result => {
             yearCache.set(year, result);
             return result;
+        })
+        .catch(() => {
+            yearCache.delete(year);
+            return { exists: false, count: 0 };
         });
     yearCache.set(year, info);
     return info;
@@ -151,7 +154,10 @@ function buildYearCard(year, info) {
     return li;
 }
 
+let loadGeneration = 0;
+
 function loadYears(page) {
+    const generation = ++loadGeneration;
     const yearList = document.getElementById('yearList');
     const statusText = document.getElementById('statusText');
     if (statusText) statusText.textContent = t('loadingAlbums');
@@ -167,6 +173,7 @@ function loadYears(page) {
 
     Promise.all(yearsToCheck.map(year => fetchYearInfo(year).then(info => ({ year, info }))))
         .then(years => {
+            if (generation !== loadGeneration) return;
             yearList.replaceChildren(...years.map(({ year, info }) => buildYearCard(year, info)));
             yearList.removeAttribute('aria-busy');
 
