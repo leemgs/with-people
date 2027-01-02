@@ -13,7 +13,7 @@ const translations = {
         heroTitle: 'Photo Gallery', heroAccent: 'with My Loved Ones',
         subtitle: 'A curated collection of cherished memories',
         message: "Despite our rigorous selection criteria, congratulations on earning a proud spot in the album of my life's cherished memories. You've made it, and I couldn't be happier to have you as part of these unforgettable moments!",
-        browseByYear: 'Browse by Year', albumTimeline: 'Album availability · this page', albumSource: 'Source: each year’s album list (input.txt). Only listed photos are counted; photos are not loaded for this summary.', albumUnknown: 'Not listed or unavailable', previous: 'Previous', next: 'Next',
+        browseByYear: 'Browse by Year', albumTimeline: 'Album availability · this page', albumCoverage: 'Albums available / years shown', albumEntries: 'Listed photo entries · available albums', albumSource: 'Source: each year’s album list (input.txt). Only listed photos are counted; photos are not loaded for this summary. Bars compare available entries with the largest year on the current page, not the entire archive. Select a linked year to open its album.', albumUnknown: 'Not listed or unavailable', previous: 'Previous', next: 'Next',
         browseStatus: 'Browse the albums by year', viewAlbum: 'View album',
         comingSoon: 'Coming soon',
         loadingAlbums: 'Loading albums…',
@@ -27,7 +27,7 @@ const translations = {
         heroTitle: '사진 갤러리', heroAccent: '소중한 사람들과 함께',
         subtitle: '소중한 추억을 정성껏 모은 공간입니다',
         message: '엄선된 소중한 추억의 앨범에 함께해 주신 여러분을 진심으로 환영합니다. 잊지 못할 순간의 한 페이지를 함께 채울 수 있어 정말 행복합니다!',
-        browseByYear: '연도별 앨범', albumTimeline: '연도별 앨범 현황 · 현재 페이지', albumSource: '근거: 각 연도의 앨범 목록(input.txt). 목록 항목 수만 집계하며 사진은 이 요약에 불러오지 않습니다.', albumUnknown: '목록 없음 또는 조회 불가', previous: '이전', next: '다음',
+        browseByYear: '연도별 앨범', albumTimeline: '연도별 앨범 현황 · 현재 페이지', albumCoverage: '앨범 있는 연도 / 표시 연도', albumEntries: '표시된 앨범의 등록 사진 항목 수', albumSource: '근거: 각 연도의 앨범 목록(input.txt). 목록 항목 수만 집계하며 사진은 이 요약에 불러오지 않습니다. 막대는 현재 페이지의 최대 항목 수를 기준으로 비교하며, 연도 링크로 앨범을 열 수 있습니다.', albumUnknown: '목록 없음 또는 조회 불가', previous: '이전', next: '다음',
         browseStatus: '연도별 앨범을 둘러보세요', viewAlbum: '앨범 보기',
         comingSoon: '준비 중',
         loadingAlbums: '앨범을 불러오는 중…',
@@ -164,8 +164,12 @@ function renderAlbumTimeline(years) {
     const maximum = Math.max(1, ...years.map(y => y.info.exists ? y.info.count : 0));
     for (const {year, info} of years) {
         const row = document.createElement('li');
-        const label = document.createElement('span');
+        const label = document.createElement(info.exists ? 'a' : 'span');
         label.textContent = String(year);
+        if (info.exists) {
+            label.href = `./year/${year}/${year}.html`;
+            label.setAttribute('aria-label', `${year} — ${t('viewAlbum')} (${t('photosCount')(info.count)})`);
+        }
         const track = document.createElement('span');
         track.className = 'album-track';
         track.setAttribute('aria-hidden','true');
@@ -179,7 +183,21 @@ function renderAlbumTimeline(years) {
     }
     const source = document.createElement('p');
     source.textContent = t('albumSource');
-    box.replaceChildren(heading, list, source);
+    const summary = document.createElement('div');
+    summary.className = 'album-coverage';
+    const total = years.filter(y => y.info.exists).length;
+    const knownPhotos = years.filter(y => y.info.exists).reduce((sum, y) => sum + y.info.count, 0);
+    for (const [label, value] of [[t('albumCoverage'), `${total} / ${years.length}`],
+                                  [t('albumEntries'), String(knownPhotos)]]) {
+        const card = document.createElement('div');
+        const count = document.createElement('strong');
+        count.textContent = value;
+        const description = document.createElement('span');
+        description.textContent = label;
+        card.append(count, description);
+        summary.appendChild(card);
+    }
+    box.replaceChildren(heading, summary, list, source);
 }
 
 let loadGeneration = 0;

@@ -688,3 +688,10 @@ button.admin-x {
 .album-track span{height:100%;display:block;background:var(--leaf-dark);border-radius:10px}
 .album-timeline p{font-size:.78rem;line-height:1.6;margin:12px 0 0;color:var(--ink-soft)}
 @media(max-width:430px){.album-timeline{padding:12px}.album-timeline li{grid-template-columns:3rem minmax(20px,1fr) minmax(80px,35%);gap:6px;font-size:.78rem}}
+
+.album-coverage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin-bottom:14px}
+.album-coverage>div{background:var(--parchment);padding:12px;border:1px solid var(--card-border);border-radius:12px}
+.album-coverage strong{display:block;font-size:clamp(1.2rem,3vw,1.7rem);font-variant-numeric:tabular-nums;color:var(--ink)}
+.album-coverage span{font-size:.78rem;line-height:1.5;color:var(--ink-soft)}
+.album-timeline li>a{font-weight:750;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.album-timeline li>a:focus-visible{outline:2px solid var(--leaf-dark);outline-offset:3px}

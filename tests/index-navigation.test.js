@@ -42,3 +42,16 @@ test('transient failures are retried rather than cached as absent albums',async(
     resolveYear(h,2015);
     assert.equal((await retry).exists,true);
 });
+
+test('album overview counts only available entries and links available years',()=>{
+    const h=harness();
+    h.run("renderAlbumTimeline([{year:2024,info:{exists:true,count:12}},{year:2023,info:{exists:true,count:3}},{year:2022,info:{exists:false,count:0}}])");
+    const timeline=h.document.getElementById('albumTimeline');
+    const summary=timeline.children[1];
+    assert.equal(summary.children[0].children[0].textContent,'2 / 3');
+    assert.equal(summary.children[1].children[0].textContent,'15');
+    const rows=timeline.children[2].children;
+    assert.equal(rows[0].children[0].href,'./year/2024/2024.html');
+    assert.equal(rows[1].children[1].children[0].attrs.style,'width:25%');
+    assert.equal(rows[2].children[0].href,undefined);
+});
