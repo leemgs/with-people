@@ -9,9 +9,9 @@
 | 항목 | 값 | 근거 |
 |---|---|---|
 | 페이지 종류 | 2종 — 랜딩 페이지 1 + 연도 앨범 템플릿 1 | `index.html`, `year/template.html` |
-| 연도 앨범 폴더 | **17개** (2009–2026, 2015 없음) | `year/` 하위 폴더 |
-| 등록 사진 항목 | **91개** (산출: 연도별 `input.txt` 줄 수 합계) | `year/*/input.txt` |
-| 연도 앨범 페이지 | 17개 모두 `template.html`과 같은 내용의 복사본 | `year/2026/2026.html` ↔ `year/template.html` 비교 |
+| 연도 앨범 폴더 | **18개** (2009–2027, 2015 없음) | `year/` 하위 폴더 |
+| 등록 사진 항목 | **93개** (2027-01-02 스냅샷: 비어 있지 않은 목록 행 합계) | `year/*/input.txt` |
+| 연도 앨범 페이지 | 18개 모두 `template.html`과 동일한 Git blob | [year/](year/) HTML 18개와 템플릿의 blob SHA 비교 |
 | JS 모듈 | 2개 — `index.js`(연도 목록·현황 막대), `admin.js`(관리 패널) | `index.html`의 `<script>` |
 | 자동화 워크플로 | 1개 — PR 병합 시 `input.txt` 재생성 | `.github/workflows/merge_input_generate.yml` |
 | 한 화면에 보이는 연도 | 10개씩 페이지 넘김, 2000년부터 탐색 | `index.js` `yearsPerPage = 10`, `startYear = 2000` |
@@ -19,13 +19,13 @@
 ```mermaid
 xychart-beta
     title "연도별 등록 사진 항목 수 (input.txt 줄 수)"
-    x-axis [ "2009", "2010", "2011", "2012", "2013", "2014", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026" ]
+    x-axis [ "2009", "2010", "2011", "2012", "2013", "2014", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026", "2027" ]
     y-axis "항목" 0 --> 25
-    bar [2, 2, 1, 5, 1, 4, 5, 1, 1, 3, 1, 6, 3, 24, 15, 2, 15]
+    bar [2, 2, 1, 5, 1, 4, 5, 1, 1, 3, 1, 6, 3, 24, 15, 2, 16, 1]
 ```
 
 > [!NOTE]
-> 위 막대는 각 `input.txt`에 적힌 파일 이름 개수일 뿐입니다. 사진 내용이나 인물 정보는 이 문서에 옮기지 않았습니다.
+> 2027-01-02, 기준 [커밋 `4490701`](https://github.com/leemgs/with-people/tree/4490701801c99af4a5a8fb4eada870b39e948956/docs/year)의 연도별 `input.txt`에서 비어 있지 않은 행을 세었습니다. 전체 18개 연도 93개 항목, 최신 첫 페이지(2018~2027)는 72개 항목입니다. 실제 홈페이지는 접속 시 목록을 읽으므로 이후 값은 달라질 수 있습니다. 위 막대는 파일 이름 개수일 뿐입니다. 사진 내용이나 인물 정보는 이 문서에 옮기지 않았습니다.
 
 ## 페이지 맵
 
@@ -67,8 +67,8 @@ flowchart LR
 
 | | 기능 | 하는 일 | 근거 |
 |---|---|---|---|
-| 🗓️ | 연도 카드 목록 | 2000년부터 올해까지 10개씩, 앨범이 있는 연도만 링크 | `index.js` `loadYears` |
-| 📊 | 연도별 앨범 현황 | 현재 페이지 연도의 `input.txt` 항목 수를 막대로 비교(사진은 불러오지 않음) | `index.js` `albumSource` 문구 |
+| 🗓️ | 연도 카드 목록 | 2000년부터 탐색된 최신 연도까지 10개씩, 앨범이 있는 연도만 링크 | `index.js` `loadYears` |
+| 📊 | 연도별 앨범 현황 | 현재 페이지의 연도별 `input.txt` 비어 있지 않은 행을 같은 척도로 비교(사진은 불러오지 않음). 밝은 녹색 통일, 길이만 수량 표시 | `index.js` `albumSource` 문구 |
 | 🌐 | 한/영 전환 | 언어 선택을 브라우저 `localStorage`에 기억 | `index.js`, `index.html` `language-switch` |
 | 🔒 | Admin 패널 | 연도 만들기(템플릿 복사 + 빈 `input.txt`), 사진 올리기·교체·삭제·이름 바꾸기 | `admin.js`, 루트 README "Admin panel" |
 | 🕒 | 파일 이름 자동 지정 | JPG/JPEG/PNG 업로드를 파일 수정 시각으로 `YYYYMMDD-HHMMSS.ext` 이름 부여, 연도 일치 검사 | 루트 README "Admin panel" |
@@ -82,7 +82,7 @@ flowchart LR
 1. 사진 파일을 준비합니다(예: `20260918-140030.jpg`, 지원 형식 중 하나).
 2. **PR 경로**: 파일을 `docs/year/2026/`에 올리고 Pull Request를 만듭니다.
 3. 검토 후 PR을 병합하면 `merge_input_generate.yml`이 해당 연도의 `input.txt`를 다시 만들고 커밋합니다.
-4. 약 3분 뒤 공개 주소에서 사진이 보입니다(루트 README).
+4. GitHub Pages 배포가 완료된 뒤 공개 주소에서 새로고침하여 사진이 보이는지 확인합니다. 배포 대기와 업로드 실패는 다릅니다.
 5. **Admin 경로**(저장소 소유자): 메뉴의 🔒 Admin → 토큰 연결 → 연도 선택 → 업로드 큐에서 시각 확인 → **Upload selected**.
 6. 손으로 다시 만들 때: `python3 input_generate.py docs/year/2026` — 이 스크립트는 `git pull`·커밋·`git push`까지 실행하니 주의하세요.
 
@@ -109,5 +109,5 @@ docs/                      ← GitHub Pages 루트 (main 브랜치 /docs)
 ├── styles.css             ← 스타일 시트 (index.html은 index.css를 씀)
 └── year/
     ├── template.html      ← 연도 비의존 앨범 템플릿
-    └── 2009/ … 2026/      ← 연도마다 <YYYY>.html + input.txt + 이미지 (2015 없음)
+    └── 2009/ … 2027/      ← 연도마다 <YYYY>.html + input.txt + 이미지 (2015 없음)
 ```
