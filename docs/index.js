@@ -174,7 +174,7 @@ function renderAlbumTimeline(years) {
         track.className = 'album-track';
         track.setAttribute('aria-hidden','true');
         const fill = document.createElement('span');
-        fill.setAttribute('style', 'width:' + (info.exists ? info.count / maximum * 100 : 0) + '%');
+        fill.setAttribute('style', '--album-share:' + (info.exists ? info.count / maximum * 100 : 0) + '%');
         track.appendChild(fill);
         const value = document.createElement('span');
         value.textContent = info.exists ? t('photosCount')(info.count) : t('albumUnknown');

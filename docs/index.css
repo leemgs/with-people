@@ -695,8 +695,16 @@ button.admin-x {
 .album-timeline ul{margin:0;display:grid;gap:8px;padding:0;list-style:none}
 .album-timeline li{display:grid;grid-template-columns:3.3rem minmax(0,1fr) minmax(5.5rem,28%);gap:10px;align-items:center;font-size:.9rem}
 .album-timeline li>span:last-child{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.album-track{height:12px;border-radius:10px;background:#dfebd8;overflow:hidden;box-shadow:inset 0 0 0 1px #bacbb1}
-.album-track span{height:100%;display:block;background:#39752b;border-radius:10px}
+.album-track{height:12px;border-radius:10px;background:#50595e;overflow:hidden;box-shadow:inset 0 0 0 1px #737d82}
+/* All bars use the same full-width image, clipped to the actual share.
+   This avoids size-dependent automatic dark-mode recoloring of CSS backgrounds. */
+.album-track span{
+    width:100%;
+    height:100%;
+    display:block;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Cpath fill='%23a8df83' d='M0 0h1v1H0z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    clip-path: inset(0 calc(100% - var(--album-share, 0%)) 0 0 round 10px);
+}
 .album-timeline p{font-size:.78rem;line-height:1.6;margin:12px 0 0;color:var(--ink-soft)}
 @media(max-width:430px){.album-timeline{padding:12px}.album-timeline li{grid-template-columns:2.8rem minmax(0,1fr) minmax(4.7rem,32%);gap:6px;font-size:.82rem}}
 
@@ -759,7 +767,5 @@ button.admin-x {
 .night .album-timeline li>a { color: #f4f8e9; }
 .night .album-coverage span,
 .night .album-timeline p { color: #d0ddca; }
-.night .album-track { background: #3b5040; box-shadow: inset 0 0 0 1px #617765; }
-.night .album-track span { background: #a8df83; }
 .night .album-timeline li>a:focus-visible,
 .night .year-card.available:focus-visible { outline-color: #a8df83; }

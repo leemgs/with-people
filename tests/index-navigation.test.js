@@ -52,7 +52,7 @@ test('album overview counts only available entries and links available years',()
     assert.equal(summary.children[1].children[0].textContent,'15');
     const rows=timeline.children[2].children;
     assert.equal(rows[0].children[0].href,'./year/2024/2024.html');
-    assert.equal(rows[1].children[1].children[0].attrs.style,'width:25%');
+    assert.equal(rows[1].children[1].children[0].attrs.style,'--album-share:25%');
     assert.equal(rows[2].children[0].href,undefined);
 });
 
@@ -66,4 +66,13 @@ test('photo chart keeps exact proportional widths and zero counts',()=>{
     assert.equal(widths[2],100);
     assert.equal(widths[3],0);
     assert.equal(h.document.getElementById('albumTimeline').children[1].children[1].children[0].textContent,'41');
+});
+
+test('all bar lengths use one immutable bright green image and clipping',()=>{
+    const css=fs.readFileSync(path.join(__dirname,'../docs/index.css'),'utf8');
+    const fillRules=[...css.matchAll(/(?:^|\n)([^\n{}]*\.album-track span)\s*\{([^}]+)\}/g)];
+    assert.equal(fillRules.length,1);
+    assert.match(fillRules[0][2],/width:100%/);
+    assert.match(fillRules[0][2],/fill='%23a8df83'/);
+    assert.match(fillRules[0][2],/clip-path: inset\(0 calc\(100% - var\(--album-share/);
 });
