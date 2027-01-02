@@ -90,6 +90,23 @@
             border: 1px solid var(--card-border); box-shadow: 0 3px 10px rgba(110,130,90,0.14);
         }
 
+        /* ===== Month strip: photos per month, click to jump (counts from input.txt file names) ===== */
+        .month-strip { max-width: 640px; margin: 16px auto 0; padding: 10px 12px 8px; border-radius: 16px;
+            background: linear-gradient(180deg, var(--cream), var(--parchment)); border: 1px solid var(--card-border);
+            box-shadow: 0 3px 10px rgba(110,130,90,0.14); }
+        .month-strip[hidden] { display: none; }
+        .month-strip .ms-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; align-items: end; height: 74px; }
+        .month-strip button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+            height: 100%; min-width: 0; cursor: pointer; border-radius: 8px; padding: 0 1px; }
+        .month-strip button:disabled { cursor: default; }
+        .month-strip button:focus-visible { outline: 2px solid var(--leaf-dark); outline-offset: 2px; }
+        .month-strip .ms-n { font-size: 0.68rem; font-weight: 700; color: var(--leaf-dark); line-height: 1.2; }
+        .month-strip .ms-bar { display: block; width: min(100%, 22px); border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, #8fc565, var(--leaf)); }
+        .month-strip button:disabled .ms-bar { background: rgba(95,148,64,0.16); }
+        .month-strip button[aria-current="true"] .ms-bar { background: linear-gradient(180deg, #e9a06f, var(--terracotta)); }
+        .month-strip .ms-m { font-size: 0.66rem; font-weight: 700; color: var(--ink-soft); margin-top: 3px; }
+        .month-strip .ms-note { margin: 6px 0 0; font-size: 0.68rem; color: var(--ink-soft); text-align: center; }
+
         /* Status (loading / empty) */
         .status { color: var(--ink-soft); font-size: 1rem; margin: 60px 0; text-align: center; }
         .spinner {
@@ -222,6 +239,7 @@
             <h1 id="galleryTitle">Image Gallery</h1>
             <span id="winTitle" hidden></span>
             <p class="photo-count" id="photoCount"></p>
+            <nav id="monthStrip" class="month-strip" aria-label="Photos by month" hidden></nav>
         </header>
 
         <div id="status" class="status">
@@ -330,12 +348,71 @@
                 document.getElementById('photoCount').textContent =
                     `${images.length} photo${images.length === 1 ? '' : 's'}`;
                 document.getElementById('pagination').style.display = 'flex';
+                renderMonthStrip();
                 openPhotoFromHash();
                 displayImages({ scroll: !lightbox.classList.contains('open') });
             } catch (error) {
                 console.error('Error loading images:', error);
                 status.textContent = '⚠️ Could not load photos.';
             }
+        }
+
+        // Month strip: count photos per month from YYYYMMDD file names; a click opens the page holding that month's first photo.
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        function photoMonth(name) {
+            const m = name.match(/\d{4}(\d{2})\d{2}/);
+            const mo = m ? Number(m[1]) : 0;
+            return mo >= 1 && mo <= 12 ? mo - 1 : -1;
+        }
+        function renderMonthStrip() {
+            const strip = document.getElementById('monthStrip');
+            if (!strip) return;
+            const counts = new Array(12).fill(0), first = new Array(12).fill(-1);
+            let dated = 0;
+            images.forEach((name, i) => {
+                const mo = photoMonth(name);
+                if (mo < 0) return;
+                counts[mo]++; dated++;
+                if (first[mo] < 0) first[mo] = i;
+            });
+            if (!dated) { strip.hidden = true; return; }
+            const max = Math.max(...counts);
+            const cols = document.createElement('div');
+            cols.className = 'ms-cols';
+            MONTHS.forEach((label, mo) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.month = String(mo);
+                b.disabled = counts[mo] === 0;
+                b.setAttribute('aria-label', `${label}: ${counts[mo]} photo${counts[mo] === 1 ? '' : 's'}`);
+                const n = document.createElement('span'); n.className = 'ms-n'; n.textContent = counts[mo] ? String(counts[mo]) : '';
+                const bar = document.createElement('span'); bar.className = 'ms-bar';
+                bar.style.height = `${counts[mo] ? Math.max(8, Math.round(counts[mo] / max * 46)) : 3}px`;
+                const m = document.createElement('span'); m.className = 'ms-m'; m.textContent = label;
+                b.append(n, bar, m);
+                if (!b.disabled) b.addEventListener('click', () => {
+                    currentPage = Math.floor(first[mo] / imagesPerPage) + 1;
+                    displayImages({ scroll: false });
+                    document.getElementById('gallery').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+                cols.appendChild(b);
+            });
+            const note = document.createElement('p');
+            note.className = 'ms-note';
+            note.textContent = `Photos per month, from the date in each file name${dated < images.length ? ` (${images.length - dated} undated not shown)` : ''}. Tap a month to jump; highlighted months are on this page.`;
+            strip.textContent = '';
+            strip.append(cols, note);
+            strip.hidden = false;
+            markMonthStrip();
+        }
+        function markMonthStrip() {
+            const strip = document.getElementById('monthStrip');
+            if (!strip || strip.hidden) return;
+            const start = (currentPage - 1) * imagesPerPage;
+            const onPage = new Set(images.slice(start, start + imagesPerPage).map(photoMonth));
+            strip.querySelectorAll('button[data-month]').forEach(b => {
+                b.setAttribute('aria-current', onPage.has(Number(b.dataset.month)) ? 'true' : 'false');
+            });
         }
 
         function displayImages(options) {
@@ -401,6 +478,7 @@
             document.getElementById('pageIndicator').textContent = `Page ${currentPage} of ${totalPages}`;
             document.getElementById('prevBtn').disabled = currentPage === 1;
             document.getElementById('nextBtn').disabled = endIndex >= images.length;
+            markMonthStrip();
             if (shouldScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
