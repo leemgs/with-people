@@ -29,7 +29,7 @@
         ['adminMenu', 'adminOverlay', 'adminClose', 'tokenInput', 'connectBtn',
          'disconnectBtn', 'connStatus', 'createSection', 'newYearSelect',
          'createYearBtn', 'createStatus', 'manageSection', 'manageYearSelect',
-         'uploadInput', 'uploadBtn', 'uploadQueue', 'manageStatus', 'photoFilter',
+         'uploadInput', 'uploadBtn', 'uploadQueue', 'uploadStatus', 'uploadProgress', 'manageStatus', 'photoFilter',
          'photoList'].forEach(id => { el[id] = $(id); });
     }
     function setStatus(node, msg, kind) {
@@ -61,6 +61,7 @@
         try {
             res = await fetch('https://api.github.com' + path, {
                 method: options.method || 'GET',
+                cache: 'no-store',
                 headers: {
                     'Authorization': 'Bearer ' + token,
                     'Accept': 'application/vnd.github+json',
@@ -74,7 +75,9 @@
         if (!res.ok) {
             let detail = '';
             try { detail = (await res.json()).message || ''; } catch (e) { /* ignore */ }
-            throw new Error(`GitHub API ${res.status}: ${detail || res.statusText}`);
+            const error = new Error(`GitHub API ${res.status}: ${detail || res.statusText}`);
+            error.status = res.status;
+            throw error;
         }
         return res.status === 204 ? null : res.json();
     }
@@ -84,11 +87,11 @@
     const repoPath = (p) => `/repos/${REPO.owner}/${REPO.name}${p ? `/${p}` : ''}`;
 
     // List entries of a repo directory ([] if it does not exist).
-    async function listDir(dirPath) {
+    async function listDir(dirPath, ref = REPO.branch) {
         try {
-            return await gh(repoPath(`contents/${dirPath}?ref=${REPO.branch}`));
+            return await gh(repoPath(`contents/${dirPath}?ref=${encodeURIComponent(ref)}`));
         } catch (e) {
-            if (/404/.test(e.message)) return [];
+            if (e.status === 404) return [];
             throw e;
         }
     }
@@ -96,13 +99,18 @@
     /* Commit one or more file changes as a single commit via the Git Data API.
      * changes: [{ path, base64 } | { path, blobSha } | { path, remove: true }]
      */
-    async function commitChanges(changes, message) {
+    async function currentHead() {
         const ref = await gh(repoPath(`git/ref/heads/${REPO.branch}`));
-        const baseSha = ref.object.sha;
+        return ref.object.sha;
+    }
+
+    async function commitChanges(changes, message, baseSha, onProgress = () => {}) {
+        baseSha = baseSha || await currentHead();
         const baseCommit = await gh(repoPath(`git/commits/${baseSha}`));
 
         const tree = [];
-        for (const c of changes) {
+        for (const [index, c] of changes.entries()) {
+            onProgress('blob', index);
             if (c.remove) {
                 tree.push({ path: c.path, mode: '100644', type: 'blob', sha: null });
             } else if (c.blobSha) {
@@ -115,6 +123,7 @@
             }
         }
 
+        onProgress('commit');
         const newTree = await gh(repoPath('git/trees'), {
             method: 'POST', body: { base_tree: baseCommit.tree.sha, tree }
         });
@@ -122,7 +131,7 @@
             method: 'POST', body: { message, tree: newTree.sha, parents: [baseSha] }
         });
         await gh(repoPath(`git/refs/heads/${REPO.branch}`), {
-            method: 'PATCH', body: { sha: newCommit.sha }
+            method: 'PATCH', body: { sha: newCommit.sha, force: false }
         });
     }
 
@@ -131,8 +140,8 @@
         return imageNames.slice().sort().map(n => n).join('\n') + (imageNames.length ? '\n' : '');
     }
 
-    async function imagesForYear(year) {
-        const entries = await listDir(`${YEAR_BASE}/${year}`);
+    async function imagesForYear(year, ref) {
+        const entries = await listDir(`${YEAR_BASE}/${year}`, ref);
         return entries.filter(e => e.type === 'file' && isImage(e.name));
     }
 
@@ -209,23 +218,64 @@
     }
 
     // ----- create a new year -------------------------------------------------
+    // Check the directory at the SAME commit used as the parent. Only retry
+    // a rejected non-fast-forward write against a fresh snapshot; never force
+    // push or rewrite an album already created by another editor.
+    async function ensureYear(year) {
+        const upper = new Date().getFullYear() + 3;
+        if (!/^\d{4}$/.test(year) || Number(year) < MIN_YEAR || Number(year) > upper) {
+            throw new Error('Select a valid album year.');
+        }
+        for (let attempt = 0; attempt < 4; attempt++) {
+            const baseSha = await currentHead();
+            const entries = await listDir(YEAR_BASE, baseSha);
+            if (entries.some(entry => entry.name === year)) {
+                const album = await listDir(`${YEAR_BASE}/${year}`, baseSha);
+                if (album.some(e => e.type === 'file' && e.name === `${year}.html`) &&
+                    album.some(e => e.type === 'file' && e.name === 'input.txt')) {
+                    return false; // another session already completed creation
+                }
+                throw new Error(`The ${year} folder already exists but is incomplete. No files were overwritten.`);
+            }
+            const template = entries.find(entry => entry.type === 'file' &&
+                entry.name === TEMPLATE_PATH.split('/').pop());
+            if (!template || !template.sha) throw new Error('Could not load year template.');
+            try {
+                await commitChanges([
+                    { path: `${YEAR_BASE}/${year}/${year}.html`, blobSha: template.sha },
+                    { path: `${YEAR_BASE}/${year}/input.txt`, base64: textToBase64('') }
+                ], `Create ${year} album folder`, baseSha);
+                return true;
+            } catch (e) {
+                const conflict = e.status === 409 ||
+                    (e.status === 422 && /fast.forward/i.test(e.message));
+                if (!conflict || await currentHead() === baseSha) throw e;
+                if (attempt === 3) {
+                    throw new Error('Another GitHub update is in progress. Please try creating the year again shortly; no existing album was overwritten.');
+                }
+                setStatus(el.createStatus, 'Another GitHub update detected. Retrying safely…');
+                await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+            }
+        }
+    }
+
     async function createYear() {
         const year = el.newYearSelect.value;
         if (!year) return;
         el.createYearBtn.disabled = true;
         setStatus(el.createStatus, `Creating ${year}…`);
         try {
-            const res = await fetch(TEMPLATE_PATH.replace(/^docs\//, ''));
-            if (!res.ok) throw new Error('Could not load year template.');
-            const templateHtml = await res.text();
-            await commitChanges([
-                { path: `${YEAR_BASE}/${year}/${year}.html`, base64: textToBase64(templateHtml) },
-                { path: `${YEAR_BASE}/${year}/input.txt`, base64: textToBase64('') }
-            ], `Create ${year} album folder`);
-            setStatus(el.createStatus, `Created ${year}. (GitHub Pages may take ~1 min to publish.)`, 'ok');
-            await refreshYears();
-            el.manageYearSelect.value = year;
-            await loadPhotos();
+            const created = await ensureYear(year);
+            setStatus(el.createStatus, created
+                ? `Created ${year}. (GitHub Pages may take ~1 min to publish.)`
+                : `${year} already exists. Opening the album manager.`, 'ok');
+            try {
+                await refreshYears();
+                el.manageYearSelect.value = year;
+                await loadPhotos();
+            } catch (e) {
+                setStatus(el.createStatus, `${year} exists, but refreshing the list failed. Reopen Admin to refresh.`, 'ok');
+            }
         } catch (e) {
             setStatus(el.createStatus, e.message, 'err');
         } finally {
@@ -295,12 +345,14 @@
         button.type = 'button';
         button.className = `admin-btn small${kind ? ` ${kind}` : ''}`;
         button.textContent = label;
-        button.addEventListener('click', onClick);
+        button.disabled = uploadInProgress;
+        button.addEventListener('click', () => { if (!uploadInProgress) onClick(); });
         return button;
     }
 
     // ----- upload ------------------------------------------------------------
     let pendingUploads = [];
+    let uploadInProgress = false;
 
     function clearUploadQueue() {
         pendingUploads = [];
@@ -348,6 +400,7 @@
     }
 
     function stageUploadFiles(fileList) {
+        if (uploadInProgress) return;
         pendingUploads = timestampedUploads(fileList);
         el.uploadQueue.innerHTML = '';
 
@@ -400,33 +453,85 @@
         return names;
     }
 
+    // Upload progress reflects completed files and actual GitHub phases,
+    // not estimated byte percentages (fetch does not report upload bytes).
+    function showUploadProgress(message, completed, total) {
+        setStatus(el.uploadStatus, message, 'uploading');
+        el.uploadProgress.hidden = false;
+        el.uploadProgress.max = total;
+        if (completed === null) el.uploadProgress.removeAttribute('value');
+        else el.uploadProgress.value = completed;
+    }
+
+    function finishUpload(message, success) {
+        setStatus(el.uploadStatus, message, success ? 'ok' : 'err');
+        el.uploadProgress.hidden = true;
+    }
+
+    function lockUploadControls() {
+        const controls = [el.uploadInput, el.manageYearSelect, el.newYearSelect,
+            el.createYearBtn, el.connectBtn, el.disconnectBtn, el.tokenInput,
+            el.adminClose, el.photoFilter,
+            ...el.uploadQueue.querySelectorAll('input'),
+            ...el.photoList.querySelectorAll('button')];
+        const previous = controls.map(control => [control, control.disabled]);
+        for (const control of controls) control.disabled = true;
+        el.uploadBtn.disabled = true;
+        el.uploadBtn.textContent = 'Uploading…';
+        return () => {
+            for (const [control, disabled] of previous) control.disabled = disabled;
+            // The photo list can be rendered again while refreshing.
+            for (const button of el.photoList.querySelectorAll('button')) button.disabled = false;
+            el.uploadBtn.textContent = 'Upload selected';
+            el.uploadBtn.disabled = !pendingUploads.length;
+        };
+    }
+
     async function uploadFiles() {
+        if (uploadInProgress) return;
         const year = el.manageYearSelect.value;
         if (!year || !pendingUploads.length) {
             setStatus(el.manageStatus, 'Select a year and image files first.', 'err');
             return;
         }
-        el.uploadBtn.disabled = true;
-        setStatus(el.manageStatus, `Uploading ${pendingUploads.length} file(s)…`);
+        uploadInProgress = true;
+        const unlock = lockUploadControls();
+        const uploads = pendingUploads.slice();
+        const total = uploads.length;
         try {
-            const current = (await imagesForYear(year)).map(image => image.name);
-            const names = validateUploadNames(pendingUploads, current, year);
+            showUploadProgress(`Preparing ${total} file(s)… Please keep this page open.`, null, total);
+            const baseSha = await currentHead();
+            const current = (await imagesForYear(year, baseSha)).map(image => image.name);
+            const names = validateUploadNames(uploads, current, year);
             const changes = [];
-            for (const upload of pendingUploads) {
+            for (const [index, upload] of uploads.entries()) {
+                showUploadProgress(`Preparing file ${index + 1} of ${total}…`, null, total);
                 const buf = new Uint8Array(await upload.file.arrayBuffer());
                 changes.push({ path: `${YEAR_BASE}/${year}/${upload.name}`, base64: bytesToBase64(buf) });
             }
-            // regenerate input.txt from current + newly uploaded names
             changes.push({ path: `${YEAR_BASE}/${year}/input.txt`,
                 base64: textToBase64(buildInputTxt(current.concat(names))) });
 
-            await commitChanges(changes, `Add ${pendingUploads.length} photo(s) to ${year}`);
-            setStatus(el.manageStatus, `Uploaded ${pendingUploads.length} file(s).`, 'ok');
+            await commitChanges(changes, `Add ${total} photo(s) to ${year}`, baseSha, (phase, index) => {
+                if (phase === 'blob' && index < total) {
+                    showUploadProgress(`Uploading photo ${index + 1} of ${total} to GitHub… Please wait.`, index, total);
+                } else if (phase === 'blob') {
+                    showUploadProgress(`All ${total} photo(s) transferred. Updating album list…`, total, total);
+                } else {
+                    showUploadProgress('Saving changes to GitHub… Please wait.', null, total);
+                }
+            });
             clearUploadQueue();
+            finishUpload(`✓ Uploaded ${total} photo(s) to ${year}. GitHub Pages may take a moment to update.`, true);
             await loadPhotos();
         } catch (e) {
-            setStatus(el.manageStatus, e.message, 'err');
-            el.uploadBtn.disabled = false;
+            const message = e.status === 422 && /fast.forward/i.test(e.message)
+                ? 'Another GitHub update occurred. Your files are still selected; click Upload selected to try again.'
+                : e.message;
+            finishUpload(`Upload failed: ${message}`, false);
+        } finally {
+            uploadInProgress = false;
+            unlock();
         }
     }
 
@@ -526,6 +631,7 @@
         if (token) { connect(); }   // auto-verify stored token & load years
     }
     function closeAdmin() {
+        if (uploadInProgress) return;
         el.adminOverlay.hidden = true;
         el.adminMenu.setAttribute('aria-expanded', 'false');
         document.body.style.overflow = '';

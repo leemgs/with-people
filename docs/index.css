@@ -695,3 +695,30 @@ button.admin-x {
 .album-coverage span{font-size:.78rem;line-height:1.5;color:var(--ink-soft)}
 .album-timeline li>a{font-weight:750;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .album-timeline li>a:focus-visible{outline:2px solid var(--leaf-dark);outline-offset:3px}
+
+/* Upload activity: visible in day/night modes, without rapid flashing. */
+#uploadStatus:empty { display: none; }
+#uploadStatus { overflow-wrap: anywhere; font-weight: 700; line-height: 1.6; }
+#uploadStatus.uploading {
+    color: #8b1e1e;
+    background: #fff0ed;
+    border: 1px solid #c94b41;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+#uploadStatus.uploading::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: #c42e2e;
+    animation: upload-pulse 1.4s ease-in-out infinite;
+}
+@keyframes upload-pulse { 50% { opacity: .4; } }
+.upload-progress { display: block; width: 100%; height: 12px; margin-top: 8px; accent-color: #c42e2e; }
+.upload-progress[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    #uploadStatus.uploading::before { animation: none; }
+}

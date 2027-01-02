@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="index.css?v=20270102-2">
 </head>
 <body>
     <!-- ===== Painted-sky backdrop (Studio Ghibli mood) ===== -->
@@ -174,7 +174,9 @@
                         <button id="uploadBtn" class="admin-btn primary" type="button" disabled>Upload selected</button>
                     </div>
                     <ul id="uploadQueue" class="upload-queue" aria-label="Images selected for upload"></ul>
-                    <p id="manageStatus" class="admin-status"></p>
+                    <p id="uploadStatus" class="admin-status upload-status" role="status" aria-live="polite" aria-atomic="true"></p>
+                    <progress id="uploadProgress" class="upload-progress" aria-label="Photos transferred to GitHub" hidden></progress>
+                    <p id="manageStatus" class="admin-status" role="status"></p>
                     <label class="admin-filter" for="photoFilter">
                         <span>Filter photos</span>
                         <input type="search" id="photoFilter" placeholder="Search by filename…" autocomplete="off">
@@ -231,6 +233,6 @@
     </script>
 
     <script src="index.js"></script>
-    <script src="admin.js"></script>
+    <script src="admin.js?v=20270102-2"></script>
 </body>
 </html>
