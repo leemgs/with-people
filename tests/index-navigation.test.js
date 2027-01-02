@@ -55,3 +55,15 @@ test('album overview counts only available entries and links available years',()
     assert.equal(rows[1].children[1].children[0].attrs.style,'width:25%');
     assert.equal(rows[2].children[0].href,undefined);
 });
+
+test('photo chart keeps exact proportional widths and zero counts',()=>{
+    const h=harness();
+    h.run("renderAlbumTimeline([{year:2027,info:{exists:true,count:1}},{year:2026,info:{exists:true,count:16}},{year:2023,info:{exists:true,count:24}},{year:2020,info:{exists:true,count:0}}])");
+    const rows=h.document.getElementById('albumTimeline').children[2].children;
+    const widths=rows.map(row=>parseFloat(row.children[1].children[0].attrs.style.split(':')[1]));
+    assert.ok(Math.abs(widths[0]-100/24)<1e-9);
+    assert.ok(Math.abs(widths[1]-1600/24)<1e-9);
+    assert.equal(widths[2],100);
+    assert.equal(widths[3],0);
+    assert.equal(h.document.getElementById('albumTimeline').children[1].children[1].children[0].textContent,'41');
+});

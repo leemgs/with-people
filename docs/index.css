@@ -2,6 +2,8 @@
    Soft painted sky, drifting clouds, rolling green hills and warm
    parchment cards. */
 :root {
+    /* The site has its own day/night theme; prevent browser auto-dark recoloring. */
+    color-scheme: only light;
     --leaf: #5f9440;
     --leaf-dark: #47712e;
     --sky-top: #7ec8e3;
@@ -356,10 +358,11 @@ h1 {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 3px;
-    height: 128px;
-    padding: 0 10px 16px;
+    justify-content: center;
+    gap: 4px;
+    min-height: 160px;
+    padding: 76px 10px 14px;
+    isolation: isolate;
     overflow: hidden;
     text-decoration: none;
     border-radius: 20px;
@@ -374,6 +377,8 @@ h1 {
     position: absolute;
     top: 0; left: 0; right: 0;
     height: 58px;
+    z-index: 0;
+    pointer-events: none;
     background:
         radial-gradient(circle at 78% 24%, rgba(255,246,200,0.95) 0 10px, rgba(255,246,200,0) 12px),
         linear-gradient(180deg, #bfe3f2 0%, #d9eecb 100%);
@@ -384,11 +389,14 @@ h1 {
     position: absolute;
     top: 34px; left: -6px; right: -6px;
     height: 34px;
+    z-index: 0;
+    pointer-events: none;
     background: #7fb457;
     border-radius: 50% 50% 0 0 / 100% 100% 0 0;
 }
 .year-number {
     position: relative;
+    z-index: 1;
     font-family: "Gaegu", "Quicksand", cursive;
     font-size: 1.9rem;
     font-weight: 700;
@@ -397,6 +405,7 @@ h1 {
 }
 .year-label {
     position: relative;
+    z-index: 1;
     font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -639,9 +648,10 @@ body.night {
 /* ===== 2026-12: year photo counts, admin filter & close button polish ===== */
 .year-count {
     position: relative;
+    z-index: 1;
     font-size: 0.68rem;
     font-weight: 700;
-    color: var(--terracotta);
+    color: #91440c;
     letter-spacing: 0.01em;
 }
 .night .year-count { color: #ffd08a; }
@@ -683,11 +693,12 @@ button.admin-x {
 .album-timeline{padding:16px 18px;margin:0 0 20px;border:1px solid var(--card-border);border-radius:20px;background:var(--cream);color:var(--ink)}
 .album-timeline:empty{display:none}.album-timeline h3{margin:0 0 12px;font-size:1.15rem}
 .album-timeline ul{margin:0;display:grid;gap:8px;padding:0;list-style:none}
-.album-timeline li{display:grid;grid-template-columns:3.3rem minmax(0,1fr) minmax(100px,30%);gap:10px;align-items:center;font-size:.9rem}
-.album-track{height:9px;border-radius:10px;background:var(--parchment);overflow:hidden}
-.album-track span{height:100%;display:block;background:var(--leaf-dark);border-radius:10px}
+.album-timeline li{display:grid;grid-template-columns:3.3rem minmax(0,1fr) minmax(5.5rem,28%);gap:10px;align-items:center;font-size:.9rem}
+.album-timeline li>span:last-child{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.album-track{height:12px;border-radius:10px;background:#dfebd8;overflow:hidden;box-shadow:inset 0 0 0 1px #bacbb1}
+.album-track span{height:100%;display:block;background:#39752b;border-radius:10px}
 .album-timeline p{font-size:.78rem;line-height:1.6;margin:12px 0 0;color:var(--ink-soft)}
-@media(max-width:430px){.album-timeline{padding:12px}.album-timeline li{grid-template-columns:3rem minmax(20px,1fr) minmax(80px,35%);gap:6px;font-size:.78rem}}
+@media(max-width:430px){.album-timeline{padding:12px}.album-timeline li{grid-template-columns:2.8rem minmax(0,1fr) minmax(4.7rem,32%);gap:6px;font-size:.82rem}}
 
 .album-coverage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin-bottom:14px}
 .album-coverage>div{background:var(--parchment);padding:12px;border:1px solid var(--card-border);border-radius:12px}
@@ -722,3 +733,33 @@ button.admin-x {
 @media (prefers-reduced-motion: reduce) {
     #uploadStatus.uploading::before { animation: none; }
 }
+
+/* Explicit high-contrast night palette. Text and bars never rely on auto-dark rules. */
+.night .year-card {
+    background: #202d26;
+    border-color: #5c725b;
+}
+.night .year-card::before {
+    background: radial-gradient(circle at 78% 24%, #ffe9af 0 10px, transparent 12px),
+                linear-gradient(180deg, #254363, #48696a);
+}
+.night .year-card::after { background: #466c46; }
+.night .year-number { color: #f4f8e9; }
+.night .year-label { color: #d0ddca; }
+.night .year-card.available .year-label { color: #b5df97; }
+.night .year-card.unavailable .year-number { color: #ccd2c7; }
+.night .year-count { color: #ffd08a; }
+.night .album-timeline {
+    background: #202d26;
+    color: #f4f8e9;
+    border-color: #5c725b;
+}
+.night .album-coverage>div { background: #304137; border-color: #5c725b; }
+.night .album-coverage strong,
+.night .album-timeline li>a { color: #f4f8e9; }
+.night .album-coverage span,
+.night .album-timeline p { color: #d0ddca; }
+.night .album-track { background: #3b5040; box-shadow: inset 0 0 0 1px #617765; }
+.night .album-track span { background: #a8df83; }
+.night .album-timeline li>a:focus-visible,
+.night .year-card.available:focus-visible { outline-color: #a8df83; }
